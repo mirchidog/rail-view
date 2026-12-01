@@ -80,23 +80,23 @@ function startGame() {
     setInterval(decreaseCount, 100);
     function decreaseCount() {
       time = (time - 0.1).toFixed(1);
-      timer.innerHTML = time+"s"
+      timer.textContent = time+"s"
       if (time == 0) {
         clearInterval();
       };
     };
 
     // Add basemap layer with a railway overlay
-    const map = L.map('map').setView([46.52, 2.55], 4);
+    const gameMap = L.map('gameMap').setView([46.52, 2.55], 4);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(map);
+    }).addTo(gameMap);
 
     L.tileLayer('https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="http://www.openrailwaymap.org">OpenRailwayMap</a>'
-    }).addTo(map);
+    }).addTo(gameMap);
 
 
     // Plot points of each station's coordinates
@@ -108,12 +108,12 @@ function startGame() {
         fillColor: '#9d0909',
         fillOpacity: 0.8,
         radius: 500
-      }).addTo(map);
+      }).addTo(gameMap);
     });
 
     // Record player's guess for the round
-    var markerGroup = L.layerGroup().addTo(map);
-    map.on('click', function(e) {
+    var markerGroup = L.layerGroup().addTo(gameMap);
+    gameMap.on('click', function(e) {
       guessLat = e.latlng.lat
       guessLon = e.latlng.lng
       console.log("Guess is at coords " + guessLat + ", " + guessLon)
@@ -123,9 +123,9 @@ function startGame() {
 
     // Updates the map when resized
     const resizeObserver = new ResizeObserver(() => {
-        map.invalidateSize();
+        gameMap.invalidateSize();
     });
-    const mapBox = document.getElementById("map");
+    const mapBox = document.getElementById("gameMap");
     resizeObserver.observe(mapBox);
   };
 };
@@ -133,20 +133,86 @@ function startGame() {
 
 const score = [];
 function scoreRound() {
-  const latRange = 8.7386; // stretches from 51.0717°N - 42.3331°N
-  const lonRange = 12.9967; // stretches from 8.230°E - 4.7667°W
+  // Diagonal degree span between 2 random points on opposite sides of France
+  const range = 7.4482595;
+
+  // diagonal difference of latitude and longitudes of guess to actual
+  var difference = Math.sqrt(((guessLat - stationLatitudes[0]) ** 2) + ((guessLon - stationLongitudes[0]) ** 2));
+
 
   // How funny is this? The grading algorithm for this french train game is GARe!
-  const calcScore = function(g, a, r) {
-    // Finds the inverse of (guess-actual)/range to rate accuracy from 0 to 5000
-    return (1 - (Math.abs(g - a) / r))*5000
+  const cosineScore = function(ga, r) {
+    // Model the function 1/2 cos(difference/total) + 1/2 to output between 0 and 1
+    return ((0.5 * Math.cos(ga / r * Math.PI) + 0.5) * 5000);
   }
-  // Averages the accuracy from latitude and longitude
-  var avgScore = Math.round((calcScore(guessLat, stationLatitudes[0], latRange) + calcScore(guessLon, stationLongitudes[0], lonRange)) / 2)
+  const linearScore = function(ga, r) {
+    // Finds the inverse of (guess-actual)/range to rate accuracy from 0 to 5000
+  return (1 - (ga / r))*5000;
+  }
+  // Avg for a diluted cosine scoring algorithm
+  var avgScore = Math.round((cosineScore(difference, range) + linearScore(difference, range))/2);
   if (avgScore < 0) {
     avgScore = 0
-  }
-  score.push(avgScore)
+  };
+  console.log("Cosine score: " + cosineScore(difference, range));
+  console.log("Linear score: " + linearScore(difference, range));
+  score.push(avgScore);
+}
+
+
+
+function showAnswer() {
+  // Set interval to hide all div elements on the screen
+  // I NEED TO MAKE A LOT OF THIS FUNCTION REUSABLE SINCE THIS IS TOO LONG TO REPEAT LITERALLY THE SAME THING!!!
+  const resultMap = L.map('resultMap').setView([46.52, 2.55], 5);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(resultMap);
+
+  L.tileLayer('https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="http://www.openrailwaymap.org">OpenRailwayMap</a>'
+  }).addTo(resultMap);
+  document.querySelector("#resultMap").style.display = "flex";
+  document.querySelector("#timer").style.display = "none";
+  document.querySelector("#gameMap").style.display = "none";
+  document.querySelector("#pano").style.display = "none";
+  
+  // Updates the map when resized; in the future def need to make this function with the other instance
+  const resizeObserver = new ResizeObserver(() => {
+    resultMap.invalidateSize();
+  });
+  const mapBox = document.getElementById("resultMap");
+    resizeObserver.observe(mapBox);
+
+  data.forEach(station => {
+    let lat = station.position_geographique.lat;
+    let lon = station.position_geographique.lon;
+    L.circle([lat, lon], {
+      color: 'red',
+      fillColor: '#9d0909',
+      fillOpacity: 0.8,
+      radius: 500
+    }).addTo(resultMap);
+  });
+
+  // Show pins for guess and answer MAKE THESE THEIR OWN IMAGES TO DIFFERENTIATE GUESS VS ACTUAL
+  L.marker([stationLatitudes[0], stationLongitudes[0]]).addTo(resultMap)
+    .bindPopup("Actual Location")
+    .openPopup();
+  L.marker([guessLat, guessLon]).addTo(resultMap);
+
+  document.querySelector(".resultBox").style.display = "block";
+  document.querySelector("#resultStation").textContent = String(stationNames[0]);
+  document.querySelector("#resultText").textContent = "Guess was " + Math.round(score[0]/50) + "% accurate, for " + String(score[0]) + " points."
+
+  // Remove the station from the cycle
+  stationImages.shift();
+  stationLatitudes.shift();
+  stationLongitudes.shift();
+  stationNames.shift()
+  console.log(stationImages, stationLatitudes, stationLongitudes, stationNames)
 }
 
 /*
@@ -169,5 +235,7 @@ const gameEnd = setInterval(function() {
     scoreRound();
     console.log("The score: " + score[0]);
     clearInterval(gameEnd);
+    showAnswer();
   }
 }, 100);
+// HIGHEST PRIORITY: REPEAT GAME BUT DON'T JUST PUT INTO A FOR LOOP; EVERYTHING GOES 5 TIMES AS FAST

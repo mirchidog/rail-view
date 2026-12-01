@@ -8,7 +8,7 @@ html, body {
     max-width: 100%;
     max-height: 100%;
 }
-#map {
+#gameMap {
     width: 30%;
     height: 30%;
     bottom: 8px;
@@ -18,7 +18,28 @@ html, body {
     transition: All 0.2s ease;
     border-radius: 6px;
 }
-#map:hover {
+#resultMap {
+    width: 100vw;
+    height: 100vh;
+    margin: 0px;
+    padding: 0px;
+    display: none;
+    z-index: 1;
+    position: relative;
+}
+.resultBox {
+    display: none;
+    width: 40vw;
+    height: 18vh;
+    z-index: 2;
+    position: absolute;
+    bottom: 8px;
+    left: 12px;
+    background-color: white;
+    border-radius: 12px;
+    padding: 9px;
+}
+#gameMap:hover {
     width: 65%;
     height: 65%;
     transition: All 0.2s ease;
@@ -63,7 +84,7 @@ html, body, #pano {
     padding: 0px;
 }
 #pano {
-    z-index: -1;
+    z-index: 1;
 }
 #pano:hover {
     cursor: grab;
