@@ -68,26 +68,35 @@ Initialize game elements
 var time = 60.1
 var guessLat = 0;
 var guessLon = 0;
+let gameMap;
+let markerGroup;
 function startGame() {
+  document.querySelector("#resultMap").style.display = "none";
+  document.querySelector("#timer").style.display = "block";
+  document.querySelector("#gameMap").style.display = "block";
+  document.querySelector("#pano").style.display = "block";
+  document.querySelector(".resultBox").style.display = "none";
+
   // Update Avansel viewer with first image
-  if (stationImages.length != 5) {
-    window.setTimeout(startGame, 10);
-  } else {
+  time = 60.1
+  
     panoViewer.sphere(stationImages[0]).start()
 
     // Start timer
-    const timer = document.getElementById("timer");
+    let timer = document.getElementById("timer");
     setInterval(decreaseCount, 100);
     function decreaseCount() {
       time = (time - 0.1).toFixed(1);
       timer.textContent = time+"s"
-      if (time == 0) {
+      if (time <= 0) {
         clearInterval();
       };
     };
 
+    // Either initializes the map, or for a future round resets the map view.
+    if (stationImages.length == 5) {
     // Add basemap layer with a railway overlay
-    const gameMap = L.map('gameMap').setView([46.52, 2.55], 4);
+    gameMap = L.map('gameMap').setView([46.52, 2.55], 4);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -112,7 +121,7 @@ function startGame() {
     });
 
     // Record player's guess for the round
-    var markerGroup = L.layerGroup().addTo(gameMap);
+    markerGroup = L.layerGroup().addTo(gameMap);
     gameMap.on('click', function(e) {
       guessLat = e.latlng.lat
       guessLon = e.latlng.lng
@@ -127,9 +136,21 @@ function startGame() {
     });
     const mapBox = document.getElementById("gameMap");
     resizeObserver.observe(mapBox);
-  };
-};
+  }
+  else {
+    gameMap.setView([46.52, 2.55], 4);
 
+    // Record player's guess for the round
+    markerGroup = L.layerGroup().addTo(gameMap);
+    gameMap.on('click', function(e) {
+      guessLat = e.latlng.lat
+      guessLon = e.latlng.lng
+      console.log("Guess is at coords " + guessLat + ", " + guessLon)
+      markerGroup.clearLayers();
+      L.marker([guessLat, guessLon]).addTo(markerGroup);
+    });
+  }
+};
 
 const score = [];
 function scoreRound() {
@@ -213,20 +234,30 @@ function showAnswer() {
   stationLongitudes.shift();
   stationNames.shift()
   console.log(stationImages, stationLatitudes, stationLongitudes, stationNames)
+  gameMap.removeLayer(markerGroup); //I could set everything on a map layer, delete that layer after every round, and reset the map centering. Also the timer on the second round keeps speeding through 5x the speed.
+  console.log(gameMap)
+  const resultsScreen = setInterval(function() {
+if (stationImages.length > 0) {
+    cycleRound();
+  }
+  }, 8000);
+  
 }
 
 /*
-Load Game
+Load and Run Game
 */
 
 // Generate five stations for the game
-for (let i=0; i<5;i++) {
+for (let i=0; i<5; i++) {
   getStreetViewImage();
 };
 
 // Create the Avansel panoramic viewer
 const panoViewer = new Avansel(document.querySelector("#pano"));
 panoViewer.sphere("style/assets/loadingScreen.png").start()
+
+function cycleRound() {
 startGame();
 
 // Start scoring and reset
@@ -236,6 +267,17 @@ const gameEnd = setInterval(function() {
     console.log("The score: " + score[0]);
     clearInterval(gameEnd);
     showAnswer();
+    time = 60.1
   }
 }, 100);
-// HIGHEST PRIORITY: REPEAT GAME BUT DON'T JUST PUT INTO A FOR LOOP; EVERYTHING GOES 5 TIMES AS FAST
+}
+function werjfoj() {
+if (stationImages.length < 5) {
+    window.setTimeout(werjfoj, 10);
+  } else {
+cycleRound()}}
+werjfoj();
+// For the repeat rounds, for some reason time passes five times too fast.
+// Try to start that when a round ends, something in the for loop should break and restart the loop.
+// Maybe put all of the code from the "Load game" section in a function,
+// and if the length of stationSomething is greater than 0, after the round repeat it.
