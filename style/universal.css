@@ -30,3 +30,7 @@
 body {
         padding: 4px;
 }
+#finalHeading {
+        font-family: 'chippewaFalls';
+        text-align: center;
+}

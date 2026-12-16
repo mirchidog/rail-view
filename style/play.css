@@ -92,3 +92,13 @@ html, body, #pano {
 #pano:active {
     cursor: grabbing;
 }
+#finalDisplay {
+    display: none;
+    width: 90%;
+    height: 90%;
+    border-radius: 24px;
+    padding: 20px 32px;
+    z-index: 1;
+    position: fixed;
+    background-color: #ffffff
+}

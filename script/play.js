@@ -9,6 +9,7 @@ var stationImages = new Array();
 var stationNames = new Array();
 var stationLatitudes = new Array();
 var stationLongitudes = new Array();
+var locations = [];
 
 // Get street view image from a random station's coordinates.
 async function getStreetViewImage() {
@@ -65,7 +66,7 @@ async function getStreetViewImage() {
 Initialize game elements
 */
 
-var time = 60.1
+var time = 20.1
 var guessLat = 0;
 var guessLon = 0;
 let gameMap;
@@ -78,20 +79,21 @@ function startGame() {
   document.querySelector(".resultBox").style.display = "none";
 
   // Update Avansel viewer with first image
-  time = 60.1
-  
+  time = 20.1
+    if (stationImages.length < 5){
+      resultMap.removeLayer(resultMapLayerGroup);
+    }
     panoViewer.sphere(stationImages[0]).start()
 
     // Start timer
     let timer = document.getElementById("timer");
-    setInterval(decreaseCount, 100);
-    function decreaseCount() {
+    let roundInterval = setInterval(() => {
       time = (time - 0.1).toFixed(1);
       timer.textContent = time+"s"
       if (time <= 0) {
-        clearInterval();
-      };
-    };
+        clearInterval(roundInterval);
+      }
+    }, 100);
 
     // Either initializes the map, or for a future round resets the map view.
     if (stationImages.length == 5) {
@@ -181,11 +183,12 @@ function scoreRound() {
 }
 
 
-
+let resultMapLayerGroup;
+let resultMap;
 function showAnswer() {
-  // Set interval to hide all div elements on the screen
   // I NEED TO MAKE A LOT OF THIS FUNCTION REUSABLE SINCE THIS IS TOO LONG TO REPEAT LITERALLY THE SAME THING!!!
-  const resultMap = L.map('resultMap').setView([46.52, 2.55], 5);
+  if (stationImages.length == 5) {
+  resultMap = L.map('resultMap').setView([46.52, 2.55], 5);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -195,11 +198,14 @@ function showAnswer() {
     maxZoom: 19,
     attribution: '&copy; <a href="http://www.openrailwaymap.org">OpenRailwayMap</a>'
   }).addTo(resultMap);
+  }
   document.querySelector("#resultMap").style.display = "flex";
   document.querySelector("#timer").style.display = "none";
   document.querySelector("#gameMap").style.display = "none";
   document.querySelector("#pano").style.display = "none";
   
+  resultMapLayerGroup = L.layerGroup().addTo(resultMap);
+
   // Updates the map when resized; in the future def need to make this function with the other instance
   const resizeObserver = new ResizeObserver(() => {
     resultMap.invalidateSize();
@@ -215,33 +221,71 @@ function showAnswer() {
       fillColor: '#9d0909',
       fillOpacity: 0.8,
       radius: 500
-    }).addTo(resultMap);
+    }).addTo(resultMapLayerGroup);
   });
 
   // Show pins for guess and answer MAKE THESE THEIR OWN IMAGES TO DIFFERENTIATE GUESS VS ACTUAL
-  L.marker([stationLatitudes[0], stationLongitudes[0]]).addTo(resultMap)
+  L.marker([stationLatitudes[0], stationLongitudes[0]]).addTo(resultMapLayerGroup)
     .bindPopup("Actual Location")
     .openPopup();
-  L.marker([guessLat, guessLon]).addTo(resultMap);
+  L.marker([guessLat, guessLon]).addTo(resultMapLayerGroup);
 
   document.querySelector(".resultBox").style.display = "block";
   document.querySelector("#resultStation").textContent = String(stationNames[0]);
-  document.querySelector("#resultText").textContent = "Guess was " + Math.round(score[0]/50) + "% accurate, for " + String(score[0]) + " points."
+  document.querySelector("#resultText").textContent = "Guess was " + Math.round(score[score.length - 1]/50) + "% accurate, for " + String(score[score.length - 1]) + " points."
 
   // Remove the station from the cycle
+  locations.push(stationNames[0])
   stationImages.shift();
   stationLatitudes.shift();
   stationLongitudes.shift();
   stationNames.shift()
   console.log(stationImages, stationLatitudes, stationLongitudes, stationNames)
-  gameMap.removeLayer(markerGroup); //I could set everything on a map layer, delete that layer after every round, and reset the map centering. Also the timer on the second round keeps speeding through 5x the speed.
+  gameMap.removeLayer(markerGroup);
   console.log(gameMap)
   const resultsScreen = setInterval(function() {
 if (stationImages.length > 0) {
     cycleRound();
+    clearInterval(resultsScreen)
   }
+else {endRound();}
   }, 8000);
   
+}
+
+function endRound() {
+  document.querySelector("#resultMap").style.display = "none";
+  document.querySelector("#timer").style.display = "none";
+  document.querySelector("#gameMap").style.display = "none";
+  document.querySelector(".resultBox").style.display = "none";
+  document.querySelector("#finalDisplay").style.display = "block";
+  document.querySelector("#finalOne").textContent = "Origin: " + locations[0] + ", for " + score[0] + " points."
+  document.querySelector("#finalTwo").textContent = "Intermediate: " + locations[1] + ", for " + score[1] + " points."
+  document.querySelector("#finalThree").textContent = "Intermediate: " + locations[2] + ", for " + score[2] + " points."
+  document.querySelector("#finalFour").textContent = "Intermediate: " + locations[3] + ", for " + score[3] + " points."
+  document.querySelector("#finalFive").textContent = "Destination: " + locations[4] + ", for " + score[4] + " points."
+  let sum = 0;
+  score.forEach(num => {
+    sum += num;
+  });
+  document.querySelector("#totalScore").textContent = "This trip earned " + sum + "/25000 points!"
+
+  let titles = ["First-Timer", "Commuter", "Trainspotter", "Conductor", "Fulgence Bienvenüe"];
+  let descriptions = ["Just learning how to get around.", "Well versed in your usual routes.", "Knows the system better than most.", "A seasoned SNCF expert.", "A true transit legend. You know it like you planned it."];
+  let rank;
+  if (sum >= 22500) {
+    rank = 4
+  } else if (sum >= 20000) {
+    rank = 3
+  } else if (sum >= 15000) {
+    rank = 2
+  } else if (sum >= 12500) {
+    rank = 1
+  } else {
+    rank = 0
+  }
+  document.querySelector("#gameTitles").textContent = "You are a " + titles[rank]
+  document.querySelector("#titleDesc").textContent = descriptions[rank]
 }
 
 /*
@@ -258,16 +302,16 @@ const panoViewer = new Avansel(document.querySelector("#pano"));
 panoViewer.sphere("style/assets/loadingScreen.png").start()
 
 function cycleRound() {
-startGame();
+  startGame();
 
 // Start scoring and reset
 const gameEnd = setInterval(function() {
   if (time <= 0) {
     scoreRound();
-    console.log("The score: " + score[0]);
     clearInterval(gameEnd);
     showAnswer();
-    time = 60.1
+    console.log("The score: " + score[score.length - 1]);
+    time = 20.1
   }
 }, 100);
 }
@@ -277,7 +321,14 @@ if (stationImages.length < 5) {
   } else {
 cycleRound()}}
 werjfoj();
-// For the repeat rounds, for some reason time passes five times too fast.
-// Try to start that when a round ends, something in the for loop should break and restart the loop.
-// Maybe put all of the code from the "Load game" section in a function,
-// and if the length of stationSomething is greater than 0, after the round repeat it.
+// Total Score
+// Summary of each round - station, score, accuracy?
+// And like Krillion, I will rate the accuracy based on the score, a bell curve. Maybe later once I set up the website/
+// (You are a)A solid ... First-Timer, Commuter, Railfan, Conductor, Legend ... level knowledge of the French Railways
+// The actual game has a map of all the guesses, but I want this to look a little cleaner. Also the guesses are shown after every round anyway.
+// You are a...
+// First-Timer - Just learning how to get around - 0-12499
+// Commuter - Well versed in your usual routes - 12500-14999
+// Trainspotter - Knows the system better than most - 15000-19999
+// Conductor - A seasoned SNCF expert. - 20000-22499
+// Fulgence Bienvenüe - A true transit legend. You know it like you planned it. - 22500-25000
